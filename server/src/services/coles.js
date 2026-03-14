@@ -1,42 +1,60 @@
 import axios from 'axios';
 
-const BASE_URL = 'https://www.coles.com.au/api/2.0.0/page/search';
+// BFF endpoint used by the Coles website (Next.js frontend → internal API)
+const SEARCH_URL = 'https://www.coles.com.au/api/bff/products/search';
 
-const headers = {
-  'User-Agent': process.env.COLES_USER_AGENT ||
-    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-  'Accept': 'application/json',
-  'Referer': 'https://www.coles.com.au/',
+const BROWSER_HEADERS = {
+  'User-Agent':      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+  'Accept':          'application/json, text/plain, */*',
+  'Accept-Language': 'en-AU,en;q=0.9',
+  'Origin':          'https://www.coles.com.au',
+  'Referer':         'https://www.coles.com.au/search?q=',
 };
 
 /**
- * Search for a product on Coles and return the cheapest match price.
- * @param {string} query - Product name to search for
- * @returns {{ price: number|null, available: boolean }}
+ * Search Coles for a product and return the lowest unit price found.
+ *
+ * Requires COLES_SUBSCRIPTION_KEY in .env — obtain from a live browser session:
+ *   1. Open https://www.coles.com.au in Chrome DevTools → Network
+ *   2. Search for any product
+ *   3. Find a request to /api/bff/products/search
+ *   4. Copy the `subscription-key` query parameter value
+ *
+ * Response shape: { results: [ { pricing: { now, was } } ] }
  */
 export async function searchColes(query) {
+  const subscriptionKey = process.env.COLES_SUBSCRIPTION_KEY;
+  if (!subscriptionKey) {
+    console.warn('[Coles] COLES_SUBSCRIPTION_KEY not set — skipping real request');
+    return { price: null, available: false };
+  }
+
   try {
-    const response = await axios.get(BASE_URL, {
-      headers,
-      timeout: 8000,
+    const response = await axios.get(SEARCH_URL, {
+      headers: BROWSER_HEADERS,
       params: {
-        q: query,
-        page: 1,
+        searchTerm:  query,
+        start:       0,
+        storeId:     process.env.COLES_STORE_ID || '0584',
+        sortBy:      'salesDescending',
+        excludeAds:  true,
+        'subscription-key': subscriptionKey,
       },
+      timeout: 12000,
     });
 
-    const results = response.data?.catalogue?.mobileResults?.results ?? [];
-    if (!results.length) return { price: null, available: false };
-
+    // Response: { results: [ { name, pricing: { now, was } } ] }
+    const results = response.data?.results ?? [];
     const prices = results
       .map((r) => r.pricing?.now ?? r.pricing?.was)
       .filter((p) => typeof p === 'number' && p > 0);
 
     if (!prices.length) return { price: null, available: false };
-
     return { price: Math.min(...prices), available: true };
+
   } catch (err) {
-    console.error(`[Coles] Error searching "${query}":`, err.message);
+    const status = err.response?.status;
+    console.error(`[Coles] "${query}" — ${status ?? err.message}`);
     return { price: null, available: false };
   }
 }

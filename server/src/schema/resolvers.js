@@ -1,6 +1,45 @@
 import { ShoppingList } from '../models/ShoppingList.js';
+import { PriceCache } from '../models/PriceCache.js';
 import { searchWoolworths } from '../services/woolworths.js';
 import { searchColes } from '../services/coles.js';
+import { getDemoPrice } from '../services/demo.js';
+
+const CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+
+function normalize(name) {
+  return name.toLowerCase().trim();
+}
+
+async function getPriceForItem(itemName) {
+  // 1. Check warehouse cache (within 7 days)
+  const cacheEntry = await PriceCache.findOne({
+    normalizedName: normalize(itemName),
+    lastUpdated: { $gt: new Date(Date.now() - CACHE_MAX_AGE_MS) },
+  });
+
+  if (cacheEntry) {
+    return {
+      woolworthsResult: { price: cacheEntry.woolworths.price, available: cacheEntry.woolworths.available },
+      colesResult:      { price: cacheEntry.coles.price,      available: cacheEntry.coles.available },
+      fromCache: true,
+    };
+  }
+
+  // 2. Fall back to demo mode or live API (read at call-time — dotenv is guaranteed to have run)
+  if (process.env.DEMO_MODE === 'true') {
+    return {
+      woolworthsResult: getDemoPrice(itemName, 'woolworths'),
+      colesResult:      getDemoPrice(itemName, 'coles'),
+      fromCache: false,
+    };
+  }
+
+  const [woolworthsResult, colesResult] = await Promise.all([
+    searchWoolworths(itemName),
+    searchColes(itemName),
+  ]);
+  return { woolworthsResult, colesResult, fromCache: false };
+}
 
 export const resolvers = {
   Query: {
@@ -38,13 +77,11 @@ export const resolvers = {
       if (!list) throw new Error('Shopping list not found');
       if (!list.items.length) throw new Error('Shopping list is empty');
 
-      // Fetch prices for all items from both stores in parallel
+      // Fetch prices — cache-first, then demo/live fallback
       const results = await Promise.all(
         list.items.map(async (item) => {
-          const [woolworthsResult, colesResult] = await Promise.all([
-            searchWoolworths(item.name),
-            searchColes(item.name),
-          ]);
+          const { woolworthsResult, colesResult, fromCache } = await getPriceForItem(item.name);
+          if (fromCache) console.log(`[Prices] "${item.name}" → served from cache`);
           return { item, woolworthsResult, colesResult };
         })
       );

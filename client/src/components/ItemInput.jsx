@@ -1,12 +1,24 @@
 import { useState } from 'react';
 import { useMutation } from '@apollo/client';
-import { Box, TextField, Button, InputAdornment } from '@mui/material';
-import AddShoppingCartIcon from '@mui/icons-material/AddShoppingCart';
+import { CircularProgress } from '@mui/material';
+import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import { ADD_ITEM } from '../graphql/mutations.js';
+
+const inputStyle = {
+  flex: 1,
+  background: 'none',
+  border: 'none',
+  outline: 'none',
+  fontSize: '0.88rem',
+  fontFamily: 'inherit',
+  color: '#111',
+  padding: '12px 0',
+  minWidth: 0,
+};
 
 export function ItemInput({ listId }) {
   const [name, setName] = useState('');
-  const [quantity, setQuantity] = useState(1);
+  const [quantity, setQuantity] = useState('1');
   const [unit, setUnit] = useState('');
 
   const [addItem, { loading }] = useMutation(ADD_ITEM);
@@ -17,55 +29,74 @@ export function ItemInput({ listId }) {
     await addItem({
       variables: {
         listId,
-        item: { name: name.trim(), quantity: Number(quantity), unit: unit || null },
+        item: { name: name.trim(), quantity: Number(quantity) || 1, unit: unit.trim() || null },
       },
     });
     setName('');
-    setQuantity(1);
+    setQuantity('1');
     setUnit('');
   };
 
+  const sep = { width: 1, alignSelf: 'stretch', bgcolor: 'rgba(0,0,0,0.07)', mx: 0 };
+
   return (
-    <Box
-      component="form"
-      onSubmit={handleSubmit}
-      sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start', flexWrap: 'wrap' }}
-    >
-      <TextField
-        size="small"
-        label="Item"
-        placeholder="e.g. Full cream milk"
+    <form onSubmit={handleSubmit} style={{ display: 'flex', alignItems: 'center', padding: '0 20px', gap: 0 }}>
+      {/* Item name */}
+      <input
         value={name}
         onChange={(e) => setName(e.target.value)}
+        placeholder="Add an item…"
         required
-        sx={{ flex: '2 1 180px' }}
+        style={{ ...inputStyle, flex: '1 1 160px', color: '#374151', paddingLeft: 11 }}
       />
-      <TextField
-        size="small"
-        label="Qty"
+
+      {/* Separator */}
+      <div style={{ width: 1, height: 24, background: 'rgba(0,0,0,0.07)', margin: '0 4px' }} />
+
+      {/* Qty */}
+      <input
         type="number"
-        inputProps={{ min: 0.1, step: 0.1 }}
+        min="0.1"
+        step="0.1"
         value={quantity}
         onChange={(e) => setQuantity(e.target.value)}
-        sx={{ flex: '0 1 80px' }}
+        style={{ ...inputStyle, flex: '0 0 52px', textAlign: 'center', color: '#6B7280', fontSize: '0.82rem' }}
       />
-      <TextField
-        size="small"
-        label="Unit"
-        placeholder="L, kg…"
+
+      {/* Separator */}
+      <div style={{ width: 1, height: 24, background: 'rgba(0,0,0,0.07)', margin: '0 4px' }} />
+
+      {/* Unit */}
+      <input
         value={unit}
         onChange={(e) => setUnit(e.target.value)}
-        sx={{ flex: '0 1 90px' }}
+        placeholder="unit"
+        style={{ ...inputStyle, flex: '0 0 56px', textAlign: 'center', color: '#6B7280', fontSize: '0.82rem' }}
       />
-      <Button
+
+      {/* Add button */}
+      <button
         type="submit"
-        variant="outlined"
         disabled={loading}
-        startIcon={<AddShoppingCartIcon />}
-        sx={{ height: 40, flex: '0 0 auto' }}
+        style={{
+          marginLeft: 12,
+          width: 30, height: 30,
+          borderRadius: 8,
+          border: 'none',
+          background: loading ? '#E5E7EB' : 'linear-gradient(135deg, #5B5BD6, #9B59D0)',
+          color: '#fff',
+          cursor: loading ? 'not-allowed' : 'pointer',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          flexShrink: 0,
+          boxShadow: '0 2px 6px rgba(91,91,214,0.3)',
+          transition: 'opacity 0.15s',
+        }}
       >
-        {loading ? 'Adding…' : 'Add'}
-      </Button>
-    </Box>
+        {loading
+          ? <CircularProgress size={14} sx={{ color: '#9CA3AF' }} />
+          : <AddRoundedIcon style={{ fontSize: 17, color: '#fff' }} />
+        }
+      </button>
+    </form>
   );
 }

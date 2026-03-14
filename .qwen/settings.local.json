@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(docker compose:*)",
+      "Bash(which mongod:*)",
+      "Bash(brew services:*)",
+      "Bash(brew tap:*)",
+      "Bash(cd:*)",
+      "Bash(open:*)",
+      "Bash(curl:*)",
+      "Bash(sleep:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "WebSearch",
+      "Bash(gh api:*)",
+      "WebFetch(domain:www.ozbargain.com.au)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:skywork.ai)",
+      "Bash(node:*)",
+      "Bash(npm install:*)",
+      "Bash(pip install:*)",
+      "Bash(pip3 install:*)",
+      "Bash(npm info:*)",
+      "Bash(qwen:*)"
+    ]
+  }
+}

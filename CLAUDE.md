@@ -113,6 +113,10 @@ Both APIs are unofficial/reverse-engineered and may change without notice.
 
 `DEMO_MODE=true` (default) uses `services/demo.js` which has ~50 common Australian grocery items with realistic 2024-25 prices. A deterministic hash gives each store a slightly different price per item so comparisons are meaningful. Switch to `false` once real API access is configured.
 
+## Security
+
+- **Never use axios@1.14.1 or axios@0.30.4** — these versions have a known vulnerability. Use the latest patched version.
+
 ## Guidelines
 
 - GraphQL schema (`typeDefs.js`) is the single source of truth — change schema first, then resolvers, then client queries
